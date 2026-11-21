@@ -46,7 +46,6 @@ function AboutPage() {
         <div data-reveal>
           <GlassCard className="about-section-intro">
             <h2 id="about-stats-title">{t('about.stats.title')}</h2>
-            <p>{t('about.stats.exampleNotice')}</p>
           </GlassCard>
         </div>
         <div className="about-grid about-stats-grid">

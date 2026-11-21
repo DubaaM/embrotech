@@ -1,32 +1,32 @@
 import { useTranslation } from 'react-i18next'
 import { GARMENT_COLORS } from '../../data/garmentViewerConfig.js'
 
-function ColorPicker({ onChange, value, isFullscreen = false }) {
+function ColorPicker({ onChange, value }) {
   const { t } = useTranslation()
-  const colorsClass = isFullscreen
-    ? 'flex max-w-full flex-nowrap gap-2 overflow-x-auto py-2 lg:max-h-[65dvh] lg:flex-col lg:overflow-x-hidden lg:overflow-y-auto lg:py-1'
-    : 'flex flex-wrap gap-2'
 
   return (
-    <fieldset className={`glass-strong min-w-0 rounded-xl border border-border p-3 ${isFullscreen ? 'lg:w-20 lg:shrink-0' : 'mt-3'}`}>
-      <legend className="px-1 text-sm font-semibold text-text">{t('sandbox.product.viewer.garmentColorLabel')}</legend>
-      <div className={colorsClass}>
+    <fieldset className="garment-studio__color-picker">
+      <legend className="sr-only">{t('sandbox.product.studio.garmentColor')}</legend>
+      <div className="garment-studio__swatches">
         {GARMENT_COLORS.map(({ hex, id }) => {
           const label = t(`sandbox.product.viewer.colors.${id}`)
           const selected = value.toLowerCase() === hex.toLowerCase()
+          const checkColor = id === 'white' || id === 'cream' || id === 'yellow'
+            ? '#2A1A0E'
+            : '#FFFFFF'
           return (
             <button
               aria-label={label}
               aria-pressed={selected}
-              className={`inline-flex size-11 shrink-0 items-center justify-center rounded-full border border-border focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand ${selected ? 'ring-2 ring-brand ring-offset-2 ring-offset-bg' : ''}`}
+              className="garment-studio__swatch"
               key={id}
               onClick={() => onChange(hex)}
-              style={{ backgroundColor: hex }}
+              style={{ '--swatch-color': hex, '--swatch-check': checkColor }}
               title={label}
               type="button"
             >
               {selected ? (
-                <svg aria-hidden="true" className="size-5 drop-shadow-[0_1px_1px_rgba(0,0,0,0.8)]" fill="none" stroke={id === 'white' || id === 'cream' ? '#2A1A0E' : '#FFFFFF'} strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" viewBox="0 0 24 24">
+                <svg aria-hidden="true" className="size-4 drop-shadow-[0_1px_1px_rgba(0,0,0,0.45)]" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" viewBox="0 0 24 24">
                   <path d="m5 12 4 4L19 6" />
                 </svg>
               ) : null}
@@ -34,14 +34,12 @@ function ColorPicker({ onChange, value, isFullscreen = false }) {
           )
         })}
         <label
-          className="relative inline-flex size-11 shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-full border border-border bg-surface focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-brand"
+          className="garment-studio__custom-swatch"
           title={t('sandbox.product.viewer.customColor')}
         >
-          <span aria-hidden="true" className="absolute inset-0" style={{ backgroundColor: value }} />
-          <span aria-hidden="true" className="relative rounded-md bg-bg/80 px-1 text-xs font-bold text-text">+</span>
+          <span aria-hidden="true">+</span>
           <input
             aria-label={t('sandbox.product.viewer.customColor')}
-            className="absolute inset-0 size-full cursor-pointer opacity-0"
             onChange={(event) => onChange(event.target.value.toUpperCase())}
             type="color"
             value={value}

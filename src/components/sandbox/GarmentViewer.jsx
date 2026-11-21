@@ -4,14 +4,49 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { DecalGeometry } from 'three/addons/geometries/DecalGeometry.js'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { GARMENT_VIEWER_SETTINGS } from '../../data/garmentViewerConfig.js'
+import { CAP_REGION_WIDTH_CM, getCapRegion } from '../../utils/capProjection.js'
 import { fromShirtPosition, getShirtRegion, SHIRT_REGION_WIDTH_CM, toShirtPosition } from '../../utils/shirtProjection.js'
 
-const MODEL_URL = `${import.meta.env.BASE_URL}models/sandbox/High+Neck+T-shirt.glb`
+const MODEL_URLS = {
+  tshirt: `${import.meta.env.BASE_URL}models/sandbox/High+Neck+T-shirt.glb`,
+  cap: `${import.meta.env.BASE_URL}models/sandbox/baseball_cap.glb`,
+}
 
-function GarmentViewer({ artwork, className = '', color, label, onError, onMove, onProjectionError, onReady, placement, value, viewerRef }) {
+function disposeModelResources(root) {
+  const geometries = new Set()
+  const materials = new Set()
+  const textures = new Set()
+  const skeletons = new Set()
+
+  root.traverse((object) => {
+    if (!object.isMesh) return
+    geometries.add(object.geometry)
+    if (object.skeleton) skeletons.add(object.skeleton)
+    const objectMaterials = Array.isArray(object.material) ? object.material : [object.material]
+    objectMaterials.forEach((material) => {
+      if (material) materials.add(material)
+    })
+  })
+
+  materials.forEach((material) => {
+    Object.values(material).forEach((value) => {
+      if (value?.isTexture) textures.add(value)
+    })
+    Object.values(material.uniforms ?? {}).forEach((uniform) => {
+      if (uniform.value?.isTexture) textures.add(uniform.value)
+    })
+  })
+
+  geometries.forEach((geometry) => geometry.dispose())
+  skeletons.forEach((skeleton) => skeleton.dispose())
+  materials.forEach((material) => material.dispose())
+  textures.forEach((texture) => texture.dispose())
+}
+
+function GarmentViewer({ artwork, className = '', color, label, onError, onMove, onProjectionError, onReady, onZoomChange, placement, productId, value, viewerRef }) {
   const containerRef = useRef(null)
   const sceneRef = useRef(null)
-  const propsRef = useRef({ artwork, color, onError, onMove, onProjectionError, onReady, placement, value })
+  const propsRef = useRef({ artwork, color, onError, onMove, onProjectionError, onReady, onZoomChange, placement, value })
 
   useImperativeHandle(viewerRef, () => ({
     rotate(direction) {
@@ -24,12 +59,7 @@ function GarmentViewer({ artwork, className = '', color, label, onError, onMove,
       viewer.render()
     },
     resetCamera() {
-      const viewer = sceneRef.current
-      if (!viewer) return
-      viewer.controls.target.set(0, 0, 0)
-      viewer.camera.position.set(0, 0.04, viewer.activeView === 'back' ? -GARMENT_VIEWER_SETTINGS.cameraDistance : GARMENT_VIEWER_SETTINGS.cameraDistance)
-      viewer.controls.update()
-      viewer.render()
+      sceneRef.current?.resetCamera()
     },
     setAutoRotate(enabled) {
       sceneRef.current?.setAutoRotate(enabled)
@@ -64,9 +94,9 @@ function GarmentViewer({ artwork, className = '', color, label, onError, onMove,
   }), [])
 
   useEffect(() => {
-    propsRef.current = { artwork, color, onError, onMove, onProjectionError, onReady, placement, value }
+    propsRef.current = { artwork, color, onError, onMove, onProjectionError, onReady, onZoomChange, placement, value }
     sceneRef.current?.update()
-  }, [artwork, color, onError, onMove, onProjectionError, onReady, placement, value])
+  }, [artwork, color, onError, onMove, onProjectionError, onReady, onZoomChange, placement, value])
 
   useEffect(() => {
     const container = containerRef.current
@@ -85,20 +115,25 @@ function GarmentViewer({ artwork, className = '', color, label, onError, onMove,
     container.appendChild(renderer.domElement)
 
     const scene = new THREE.Scene()
+    const isCap = productId === 'cap'
+    const cameraDistance = isCap ? 1.1 : GARMENT_VIEWER_SETTINGS.cameraDistance
     const camera = new THREE.PerspectiveCamera(35, 1, 0.01, 20)
-    camera.position.set(0, 0.04, GARMENT_VIEWER_SETTINGS.cameraDistance)
+    camera.position.set(0, 0.04, cameraDistance)
     const controls = new OrbitControls(camera, renderer.domElement)
     controls.enablePan = false
-    controls.minDistance = GARMENT_VIEWER_SETTINGS.minZoomDistance
-    controls.maxDistance = GARMENT_VIEWER_SETTINGS.maxZoomDistance
+    controls.minDistance = isCap ? 0.6 : GARMENT_VIEWER_SETTINGS.minZoomDistance
+    controls.maxDistance = isCap ? 2.2 : GARMENT_VIEWER_SETTINGS.maxZoomDistance
     controls.minPolarAngle = Math.PI * 0.3
     controls.maxPolarAngle = Math.PI * 0.7
-    scene.add(new THREE.HemisphereLight(0xffffff, 0x91857c, 2))
+    scene.add(new THREE.HemisphereLight(0xffffff, 0x91857c, 1.15))
     const light = new THREE.DirectionalLight(0xffffff, 2)
-    light.position.set(1, 2, 3)
+    light.position.set(-2, 3, 4)
     scene.add(light)
-    const backLight = new THREE.DirectionalLight(0xffffff, 1.4)
-    backLight.position.set(-1, 1, -3)
+    const fill = new THREE.DirectionalLight(0xffffff, 0.55)
+    fill.position.set(3, 1, 2)
+    scene.add(fill)
+    const backLight = new THREE.DirectionalLight(0xffffff, 1.1)
+    backLight.position.set(1, 2, -3)
     scene.add(backLight)
 
     const decals = new THREE.Group()
@@ -108,8 +143,8 @@ function GarmentViewer({ artwork, className = '', color, label, onError, onMove,
     let garmentMaterials = []
     let box = null
     let texture = null
+    let normalTexture = null
     let textureUrl = ''
-    let textureRequest = 0
     let activeView = ''
     let disposed = false
     let dragging = false
@@ -121,6 +156,16 @@ function GarmentViewer({ artwork, className = '', color, label, onError, onMove,
     let themeObserver = null
     const raycaster = new THREE.Raycaster()
     const pointer = new THREE.Vector2()
+
+    function getRegion() {
+      return isCap ? getCapRegion(box) : getShirtRegion(box)
+    }
+
+    function getSurface(view) {
+      return isCap
+        ? body.children.find((child) => child.isMesh)
+        : body.getObjectByName(view === 'back' ? 'Cloth_mesh_3' : 'Cloth_mesh_24')
+    }
 
     function render(force = false) {
       if (!disposed && (force || (viewer?.visible && !document.hidden))) renderer.render(scene, camera)
@@ -169,9 +214,9 @@ function GarmentViewer({ artwork, className = '', color, label, onError, onMove,
       if (!body || !texture) return
       const { artwork: currentArtwork, placement: currentPlacement, value: currentValue } = propsRef.current
       const back = currentPlacement.view === 'back'
-      const surface = body.getObjectByName(back ? 'Cloth_mesh_3' : 'Cloth_mesh_24')
-      if (!surface) throw new Error('The shirt surface is missing from the model.')
-      const region = getShirtRegion(box)
+      const surface = getSurface(currentPlacement.view)
+      if (!surface) throw new Error('The embroidery surface is missing from the model.')
+      const region = getRegion()
       const mapped = toShirtPosition(currentValue, currentPlacement.view, region)
       const position = new THREE.Vector3(mapped.x, mapped.y, 0)
       raycaster.set(new THREE.Vector3(position.x, position.y, back ? -2 : 2), new THREE.Vector3(0, 0, back ? 1 : -1))
@@ -182,12 +227,17 @@ function GarmentViewer({ artwork, className = '', color, label, onError, onMove,
         return
       }
       position.z = hit.point.z
-      const decalWidth = currentValue.size * region.width / SHIRT_REGION_WIDTH_CM
+      const decalWidth = currentValue.size * region.width / (isCap ? CAP_REGION_WIDTH_CM : SHIRT_REGION_WIDTH_CM)
+      const orientation = new THREE.Euler(0, back ? Math.PI : 0, 0)
+      if (isCap && hit.face) {
+        const normal = hit.face.normal.clone().applyNormalMatrix(new THREE.Matrix3().getNormalMatrix(surface.matrixWorld)).normalize()
+        orientation.setFromQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), normal))
+      }
       const geometry = new DecalGeometry(
         surface,
         position,
-        new THREE.Euler(0, back ? Math.PI : 0, 0),
-        new THREE.Vector3(decalWidth, decalWidth / currentArtwork.aspectRatio, 0.08),
+        orientation,
+        new THREE.Vector3(decalWidth, decalWidth / currentArtwork.aspectRatio, isCap ? 0.2 : 0.08),
       )
       if (!geometry.getAttribute('position').count) {
         geometry.dispose()
@@ -196,8 +246,16 @@ function GarmentViewer({ artwork, className = '', color, label, onError, onMove,
         return
       }
       propsRef.current.onProjectionError(false)
-      const material = new THREE.MeshBasicMaterial({
+      const strength = currentArtwork.relief / 100
+      const densityStrength = [0.8, 1, 1.2][currentArtwork.density - 1]
+      const material = new THREE.MeshPhysicalMaterial({
         map: texture,
+        normalMap: normalTexture,
+        normalScale: new THREE.Vector2(strength * densityStrength * 0.9, strength * densityStrength * 0.9),
+        roughness: 0.82,
+        metalness: 0,
+        sheen: 0.25,
+        sheenRoughness: 0.8,
         transparent: true,
         depthWrite: false,
         polygonOffset: true,
@@ -237,17 +295,28 @@ function GarmentViewer({ artwork, className = '', color, label, onError, onMove,
 
     function resetCamera() {
       controls.target.set(0, 0, 0)
-      camera.position.set(0, 0.04, activeView === 'back' ? -GARMENT_VIEWER_SETTINGS.cameraDistance : GARMENT_VIEWER_SETTINGS.cameraDistance)
+      camera.position.set(0, 0.04, activeView === 'back' ? -cameraDistance : cameraDistance)
       controls.update()
       render()
     }
 
     function updateThemeBackground() {
-      const background = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim()
+      const background = getComputedStyle(container).getPropertyValue('--studio-stage').trim()
+        || getComputedStyle(document.documentElement).getPropertyValue('--bg').trim()
       if (background) {
         renderer.setClearColor(new THREE.Color(background))
         render()
       }
+    }
+
+    function syncZoomPercent() {
+      const distance = camera.position.distanceTo(controls.target)
+      propsRef.current.onZoomChange?.(Math.round(cameraDistance / distance * 100))
+    }
+
+    function handleControlsChange() {
+      render()
+      syncZoomPercent()
     }
 
     function update() {
@@ -269,24 +338,16 @@ function GarmentViewer({ artwork, className = '', color, label, onError, onMove,
       }
       if (textureUrl !== current.artwork.url) {
         textureUrl = current.artwork.url
-        const request = ++textureRequest
-        new THREE.TextureLoader().load(textureUrl, (loaded) => {
-          if (disposed || request !== textureRequest) {
-            loaded.dispose()
-            return
-          }
-          texture?.dispose()
-          texture = loaded
-          texture.colorSpace = THREE.SRGBColorSpace
-          updateDecal()
-          viewer.ready = true
-          propsRef.current.onReady()
-        }, undefined, (error) => {
-          if (!disposed && request === textureRequest) {
-            console.error('The embroidery texture could not be loaded.', error)
-            current.onError()
-          }
-        })
+        texture?.dispose()
+        normalTexture?.dispose()
+        texture = new THREE.CanvasTexture(current.artwork.canvas)
+        normalTexture = new THREE.CanvasTexture(current.artwork.normalCanvas)
+        texture.colorSpace = THREE.SRGBColorSpace
+        const anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy())
+        texture.anisotropy = anisotropy
+        normalTexture.anisotropy = anisotropy
+        viewer.ready = true
+        propsRef.current.onReady()
       }
       updateDecal()
     }
@@ -314,11 +375,18 @@ function GarmentViewer({ artwork, className = '', color, label, onError, onMove,
       updatePointer(event)
       const view = propsRef.current.placement.view
       const point = new THREE.Vector3()
-      const plane = new THREE.Plane(new THREE.Vector3(0, 0, 1), view === 'back' ? 0.08 : -0.08)
-      if (!raycaster.ray.intersectPlane(plane, point)) return
+      if (isCap) {
+        const surface = getSurface(view)
+        const hit = surface && raycaster.intersectObject(surface)[0]
+        if (!hit) return
+        point.copy(hit.point)
+      } else {
+        const plane = new THREE.Plane(new THREE.Vector3(0, 0, 1), view === 'back' ? 0.08 : -0.08)
+        if (!raycaster.ray.intersectPlane(plane, point)) return
+      }
       propsRef.current.onMove({
         ...propsRef.current.value,
-        ...fromShirtPosition(point, view, getShirtRegion(box)),
+        ...fromShirtPosition(point, view, getRegion()),
       })
     }
 
@@ -351,7 +419,7 @@ function GarmentViewer({ artwork, className = '', color, label, onError, onMove,
     canvas.addEventListener('pointerup', endDrag)
     canvas.addEventListener('pointercancel', endDrag)
     canvas.addEventListener('webglcontextlost', contextLost)
-    controls.addEventListener('change', render)
+    controls.addEventListener('change', handleControlsChange)
     document.addEventListener('visibilitychange', handleDocumentVisibility)
     const observer = new ResizeObserver(resize)
     observer.observe(container)
@@ -386,40 +454,67 @@ function GarmentViewer({ artwork, className = '', color, label, onError, onMove,
       viewer.visible = true
     }
 
-    new GLTFLoader().load(MODEL_URL, (gltf) => {
+    new GLTFLoader().load(MODEL_URLS[productId], async (gltf) => {
       if (disposed) {
-        gltf.scene.traverse((object) => {
-          if (object.isMesh) {
-            object.geometry.dispose()
-            object.material.dispose()
-          }
-        })
+        disposeModelResources(gltf.scene)
         return
       }
+      if (isCap) {
+        try {
+          const capMaterial = gltf.parser.json.materials.find((material) => material.name === 'baseballCap')
+          const textureIndex = capMaterial?.extensions?.KHR_materials_pbrSpecularGlossiness?.diffuseTexture?.index
+          if (!Number.isInteger(textureIndex)) throw new Error('The cap fabric texture is missing.')
+          const capTexture = await gltf.parser.getDependency('texture', textureIndex)
+          if (disposed) {
+            capTexture.dispose()
+            disposeModelResources(gltf.scene)
+            return
+          }
+          capTexture.colorSpace = THREE.SRGBColorSpace
+          gltf.scene.traverse((object) => {
+            if (object.isMesh && object.material.name === 'baseballCap') {
+              object.material.map = capTexture
+              object.material.needsUpdate = true
+            }
+          })
+        } catch (error) {
+          console.error('The cap fabric texture could not be loaded.', error)
+          disposeModelResources(gltf.scene)
+          if (!disposed) propsRef.current.onError()
+          return
+        }
+      }
       model = gltf.scene
-      body = model.getObjectByName('Cloth')
-      if (!body || !body.getObjectByName('Cloth_mesh_3') || !body.getObjectByName('Cloth_mesh_24')) {
-        console.error('The supplied shirt model has an unexpected structure.')
+      body = model.getObjectByName(isCap ? 'mainCap' : 'Cloth')
+      if (!body || (isCap ? !body.children.some((child) => child.isMesh) : !body.getObjectByName('Cloth_mesh_3') || !body.getObjectByName('Cloth_mesh_24'))) {
+        console.error('The supplied product model has an unexpected structure.')
         propsRef.current.onError()
         return
       }
       const garmentMaterialSet = new Set()
-      body.traverse((object) => {
+      const materialRoot = isCap ? model : body
+      materialRoot.traverse((object) => {
         if (!object.isMesh) return
         const materials = Array.isArray(object.material) ? object.material : [object.material]
         materials.forEach((material) => {
-          if (material.name === GARMENT_VIEWER_SETTINGS.shirtFabricMaterialName && material.color) {
+          if (material.name === (isCap ? 'baseballCap' : GARMENT_VIEWER_SETTINGS.shirtFabricMaterialName) && material.color) {
             garmentMaterialSet.add(material)
           }
         })
       })
       garmentMaterials = [...garmentMaterialSet]
       if (!garmentMaterials.length) {
-        console.error('The supplied shirt model has no matching fabric material.')
+        console.error('The supplied product model has no matching fabric material.')
         propsRef.current.onError()
         return
       }
-      const originalBox = new THREE.Box3().setFromObject(model)
+      let originalBox = new THREE.Box3().setFromObject(model)
+      if (isCap) {
+        const size = originalBox.getSize(new THREE.Vector3())
+        model.scale.setScalar(0.7 / Math.max(size.x, size.y, size.z))
+        model.updateMatrixWorld(true)
+        originalBox = new THREE.Box3().setFromObject(model)
+      }
       model.position.sub(originalBox.getCenter(new THREE.Vector3()))
       scene.add(model)
       model.updateMatrixWorld(true)
@@ -427,7 +522,7 @@ function GarmentViewer({ artwork, className = '', color, label, onError, onMove,
       update()
     }, undefined, (error) => {
       if (!disposed) {
-        console.error('The shirt model could not be loaded.', error)
+        console.error('The product model could not be loaded.', error)
         propsRef.current.onError()
       }
     })
@@ -441,6 +536,7 @@ function GarmentViewer({ artwork, className = '', color, label, onError, onMove,
       if (colorFrame) window.cancelAnimationFrame(colorFrame)
       if (rotationFrame) window.cancelAnimationFrame(rotationFrame)
       controls.dispose()
+      controls.removeEventListener('change', handleControlsChange)
       document.removeEventListener('visibilitychange', handleDocumentVisibility)
       canvas.removeEventListener('pointerdown', startDrag, true)
       canvas.removeEventListener('pointermove', moveDrag)
@@ -449,16 +545,12 @@ function GarmentViewer({ artwork, className = '', color, label, onError, onMove,
       canvas.removeEventListener('webglcontextlost', contextLost)
       clearDecals()
       texture?.dispose()
-      model?.traverse((object) => {
-        if (object.isMesh) {
-          object.geometry.dispose()
-          object.material.dispose()
-        }
-      })
+      normalTexture?.dispose()
+      if (model) disposeModelResources(model)
       renderer.dispose()
       canvas.remove()
     }
-  }, [])
+  }, [productId])
 
   return <div aria-label={label} className={`min-w-0 overflow-hidden rounded-xl bg-bg ${className || 'mt-3 aspect-square w-full'}`} ref={containerRef} role="img" />
 }

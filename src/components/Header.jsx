@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { Link, NavLink, useLocation, useParams } from 'react-router-dom'
 import logo from '../assets/logo/Logo.jpg'
 import useTheme from '../hooks/useTheme'
+import LanguageSwitcher from './LanguageSwitcher'
 import MenuButton from './MenuButton'
 import ThemeToggle from './ThemeToggle'
 
@@ -94,58 +95,13 @@ function NavigationLinks({ language, isMobile = false, onNavigate }) {
   )
 }
 
-function LanguageSwitch({ language, getLanguagePath, onNavigate }) {
-  const { t } = useTranslation()
-
-  return (
-    <div
-      aria-label={t('language.label')}
-      className="flex items-center gap-1 text-sm font-semibold"
-      role="group"
-    >
-      <Link
-        aria-current={language === 'sk' ? 'page' : undefined}
-        className="rounded px-1 py-2 text-muted hover:text-brand focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
-        onClick={onNavigate}
-        to={getLanguagePath('sk')}
-      >
-        {t('language.slovakShort')}
-      </Link>
-      <span aria-hidden="true" className="text-muted">
-        |
-      </span>
-      <Link
-        aria-current={language === 'en' ? 'page' : undefined}
-        className="rounded px-1 py-2 text-muted hover:text-brand focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
-        onClick={onNavigate}
-        to={getLanguagePath('en')}
-      >
-        {t('language.englishShort')}
-      </Link>
-    </div>
-  )
-}
-
 function Header() {
   const { t } = useTranslation()
   const { language } = useParams()
-  const location = useLocation()
   const { theme, toggleTheme } = useTheme()
   const [isMenuOpen, setIsMenuOpen] = useState(false)
   const menuRef = useRef(null)
   const menuButtonRef = useRef(null)
-  const pagePath = location.pathname.split('/').slice(2).join('/')
-  const getLanguagePath = (targetLanguage) => {
-    const targetPagePath =
-      pagePath === 'skusobna' || pagePath === 'try-it'
-        ? targetLanguage === 'sk'
-          ? 'skusobna'
-          : 'try-it'
-        : pagePath
-
-    return `/${targetLanguage}${targetPagePath ? `/${targetPagePath}` : ''}${location.search}${location.hash}`
-  }
-
   function closeMenu() {
     setIsMenuOpen(false)
   }
@@ -219,11 +175,7 @@ function Header() {
         <div className="flex items-center justify-self-end gap-2 sm:gap-3">
           <ThemeToggle theme={theme} toggleTheme={toggleTheme} />
           <div className="hidden items-center gap-2 md:flex sm:gap-3">
-            <LanguageSwitch
-              getLanguagePath={getLanguagePath}
-              language={language}
-              onNavigate={closeMenu}
-            />
+            <LanguageSwitcher onNavigate={closeMenu} />
           </div>
           <MenuButton
             buttonRef={menuButtonRef}
@@ -252,10 +204,7 @@ function Header() {
           onNavigate={closeMenu}
         />
         <div className="mt-2 flex w-full flex-wrap items-center justify-center gap-4 border-t border-border pt-4">
-          <LanguageSwitch
-            getLanguagePath={getLanguagePath}
-            language={language}
-          />
+          <LanguageSwitcher onNavigate={closeMenu} />
         </div>
       </nav>
     </header>

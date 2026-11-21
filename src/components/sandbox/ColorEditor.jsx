@@ -14,17 +14,24 @@ function ColorEditor({
   onChange,
   onReset,
   replacements,
+  selectedThreadCount,
 }) {
   const { t, i18n } = useTranslation()
   const [activeColor, setActiveColor] = useState(null)
-  const [isExpanded, setIsExpanded] = useState(false)
+  const [selectedColor, setSelectedColor] = useState('')
   const activeSwatchRef = useRef(null)
   const language = (i18n.resolvedLanguage ?? i18n.language).split('-')[0]
   const locale = language === 'sk' ? 'sk' : 'en'
-
-  if (!colors.length && !hasMoreColors && !hasUneditableColors) {
-    return null
-  }
+  const selectedSourceColor = colors.some(({ hex }) => hex === selectedColor)
+    ? selectedColor
+    : colors[0]?.hex
+  const replacement = selectedSourceColor
+    ? replacements[selectedSourceColor] ?? selectedSourceColor
+    : ''
+  const hasReplacements = Object.keys(replacements).length > 0
+  const effectiveColorCount = new Set(
+    colors.map(({ hex }) => (replacements[hex] ?? hex).toLowerCase()),
+  ).size
 
   function closePalette(event) {
     if (event.key === 'Escape' && activeColor) {
@@ -34,47 +41,36 @@ function ColorEditor({
     }
   }
 
-  function chooseColor(sourceColor, replacement) {
-    onChange(sourceColor, replacement)
+  function chooseColor(sourceColor, nextColor) {
+    onChange(sourceColor, nextColor)
     setActiveColor(null)
     activeSwatchRef.current?.focus()
   }
 
-  const hasReplacements = Object.keys(replacements).length > 0
+  function selectColor(hex) {
+    activeSwatchRef.current = document.activeElement
+    setSelectedColor(hex)
+    setActiveColor((current) => current === hex ? null : hex)
+  }
 
   return (
-    <section
-      aria-labelledby="sandbox-logo-colors-title"
-      className="glass mt-6 rounded-xl p-4"
-      onKeyDown={closePalette}
-    >
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <div className="embroidery-studio__color-editor" onKeyDown={closePalette}>
+      <div className="embroidery-studio__color-editor-head">
         <button
           aria-controls="sandbox-color-editor-content"
-          aria-expanded={isExpanded}
-          className="flex min-h-11 items-center gap-2 rounded-lg text-left font-semibold text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
-          onClick={() => {
-            if (isExpanded) {
-              setActiveColor(null)
-            }
-            setIsExpanded(!isExpanded)
-          }}
+          aria-expanded={Boolean(activeColor)}
+          className="embroidery-studio__color-dropdown"
+          onClick={() => setActiveColor((current) => current ? null : selectedSourceColor || 'colors')}
           type="button"
         >
-          <span id="sandbox-logo-colors-title">
-            {t('sandbox.colorEditor.title')}
-          </span>
-          <span
-            aria-hidden="true"
-            className={`transition-transform duration-200 motion-reduce:transition-none ${
-              isExpanded ? 'rotate-180' : ''
-            }`}
-          >
-            ⌄
-          </span>
+          <span>{t('sandbox.colorEditor.title')}</span>
+          <svg aria-hidden="true" className="size-3" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.8" viewBox="0 0 24 24">
+            <path d="m7 10 5 5 5-5" />
+          </svg>
         </button>
         <button
-          className="min-h-10 rounded-lg border border-border px-3 py-2 text-sm font-semibold text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:cursor-not-allowed disabled:opacity-50"
+          aria-label={t('sandbox.colorEditor.reset')}
+          className="embroidery-studio__link"
           disabled={!hasReplacements}
           onClick={onReset}
           type="button"
@@ -82,129 +78,88 @@ function ColorEditor({
           {t('sandbox.colorEditor.reset')}
         </button>
       </div>
-
-      <div hidden={!isExpanded} id="sandbox-color-editor-content">
-        {colors.length ? (
-          <ul className="mt-3 space-y-3">
-            {colors.map(({ hex }) => {
-              const replacement = replacements[hex] ?? hex
-              const replacementName = replacements[hex]
-                ? getThreadColorName(replacement, locale)
-                : ''
-              const isOpen = activeColor === hex
-
+      {colors.length ? (
+        <div aria-label={t('sandbox.colorEditor.palette')} className="embroidery-studio__color-swatches" role="group">
+          {colors.map(({ hex }) => {
+            const swatch = replacements[hex] ?? hex
+            const selected = (selectedSourceColor === hex)
+            const replacementName = replacements[hex]
+              ? getThreadColorName(swatch, locale)
+              : ''
+            return (
+              <button
+                aria-label={replacementName
+                  ? t('sandbox.colorEditor.changeColorNamed', {
+                      color: hex.toUpperCase(),
+                      name: replacementName,
+                    })
+                  : t('sandbox.colorEditor.changeColor', { color: hex.toUpperCase() })}
+                aria-pressed={selected}
+                className="embroidery-studio__thread-swatch"
+                key={hex}
+                onClick={(event) => {
+                  activeSwatchRef.current = event.currentTarget
+                  selectColor(hex)
+                }}
+                ref={selected ? activeSwatchRef : undefined}
+                style={{ '--thread-swatch': swatch }}
+                title={hex.toUpperCase()}
+                type="button"
+              />
+            )
+          })}
+          <span className="embroidery-studio__color-count">
+            {t('sandbox.studio.colorCount', { count: colors.length })}
+          </span>
+        </div>
+      ) : (
+        <p className="embroidery-studio__relief-hint">{t('sandbox.studio.colorEditorHint')}</p>
+      )}
+      {effectiveColorCount > selectedThreadCount ? (
+        <p className="embroidery-studio__relief-hint">{t('sandbox.studio.colorCountHint')}</p>
+      ) : null}
+      <div hidden={!activeColor} id="sandbox-color-editor-content">
+        {selectedSourceColor ? (
+          <div aria-label={t('sandbox.colorEditor.palette')} className="embroidery-studio__palette" role="group">
+            {threadColors.map((threadColor) => {
+              const name = threadColor.name[locale]
               return (
-                <li className="rounded-lg border border-border p-3" key={hex}>
-                  <button
-                    aria-expanded={isOpen}
-                    aria-label={
-                      replacementName
-                        ? t('sandbox.colorEditor.changeColorNamed', {
-                            color: hex.toUpperCase(),
-                            name: replacementName,
-                          })
-                        : t('sandbox.colorEditor.changeColor', {
-                            color: hex.toUpperCase(),
-                          })
-                    }
-                    className="flex min-h-11 w-full flex-wrap items-center gap-2 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
-                    onClick={(event) => {
-                      activeSwatchRef.current = event.currentTarget
-                      setActiveColor(isOpen ? null : hex)
-                    }}
-                    ref={isOpen ? activeSwatchRef : undefined}
-                    type="button"
-                  >
-                    <span
-                      aria-hidden="true"
-                      className="size-6 rounded-full border border-border"
-                      style={{ backgroundColor: hex }}
-                    />
-                    <span className="text-sm text-text">{hex.toUpperCase()}</span>
-                    <span aria-hidden="true" className="text-muted">
-                      →
-                    </span>
-                    <span
-                      aria-hidden="true"
-                      className="size-6 rounded-full border border-border"
-                      style={{ backgroundColor: replacement }}
-                    />
-                    <span className="text-sm font-medium text-text">
-                      {replacementName || replacement.toUpperCase()}
-                    </span>
-                  </button>
-
-                  {isOpen ? (
-                    <div
-                      aria-label={t('sandbox.colorEditor.palette')}
-                      className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3"
-                      role="group"
-                    >
-                      {threadColors.map((threadColor) => {
-                        const name = threadColor.name[locale]
-                        return (
-                          <button
-                            aria-pressed={
-                              replacement.toLowerCase() === threadColor.hex.toLowerCase()
-                            }
-                            className="flex min-h-12 items-center gap-2 rounded-lg border border-border px-2 py-2 text-left text-sm text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
-                            key={threadColor.id}
-                            onClick={() => chooseColor(hex, threadColor.hex)}
-                            type="button"
-                          >
-                            <span
-                              aria-hidden="true"
-                              className="size-6 shrink-0 rounded-full border border-border"
-                              style={{ backgroundColor: threadColor.hex }}
-                            />
-                            <span className="min-w-0">
-                              <span className="block truncate">{name}</span>
-                              <span className="block text-xs text-muted">
-                                {threadColor.hex.toUpperCase()}
-                              </span>
-                            </span>
-                          </button>
-                        )
-                      })}
-
-                      {ALLOW_CUSTOM_COLORS ? (
-                        <label className="flex min-h-12 items-center gap-2 rounded-lg border border-border px-2 py-2 text-sm font-medium text-text focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-brand">
-                          <span>{t('sandbox.colorEditor.custom')}</span>
-                          <input
-                            aria-label={t('sandbox.colorEditor.custom')}
-                            className="size-9 cursor-pointer rounded border border-border bg-transparent p-0.5"
-                            onChange={(event) =>
-                              onChange(hex, event.target.value.toLowerCase())
-                            }
-                            type="color"
-                            value={replacement}
-                          />
-                        </label>
-                      ) : null}
-                    </div>
-                  ) : null}
-                </li>
+                <button
+                  aria-pressed={replacement.toLowerCase() === threadColor.hex.toLowerCase()}
+                  className="embroidery-studio__palette-button"
+                  key={threadColor.id}
+                  onClick={() => chooseColor(selectedSourceColor, threadColor.hex)}
+                  type="button"
+                >
+                  <span aria-hidden="true" className="embroidery-studio__palette-swatch" style={{ backgroundColor: threadColor.hex }} />
+                  <span className="truncate">{name}</span>
+                </button>
               )
             })}
-          </ul>
-        ) : (
-          <p className="mt-3 text-sm leading-6 text-muted">
-            {t('sandbox.colorEditor.noEditableColors')}
-          </p>
-        )}
-
+            {ALLOW_CUSTOM_COLORS ? (
+              <label className="embroidery-studio__custom-color">
+                <span>{t('sandbox.colorEditor.custom')}</span>
+                <input
+                  aria-label={t('sandbox.colorEditor.custom')}
+                  onChange={(event) => onChange(selectedSourceColor, event.target.value.toLowerCase())}
+                  type="color"
+                  value={replacement}
+                />
+              </label>
+            ) : null}
+          </div>
+        ) : null}
         {hasUneditableColors ? (
-          <p className="mt-3 text-sm leading-6 text-muted">
-            {t('sandbox.colorEditor.uneditableNote')}
-          </p>
+          <p className="embroidery-studio__relief-hint">{t('sandbox.colorEditor.uneditableNote')}</p>
         ) : null}
         {hasMoreColors ? (
-          <p className="mt-3 text-sm leading-6 text-muted">
-            {t('sandbox.colorEditor.limitNote')}
-          </p>
+          <p className="embroidery-studio__relief-hint">{t('sandbox.colorEditor.limitNote')}</p>
+        ) : null}
+        {!colors.length && !hasUneditableColors ? (
+          <p className="embroidery-studio__relief-hint">{t('sandbox.studio.colorEditorHint')}</p>
         ) : null}
       </div>
-    </section>
+    </div>
   )
 }
 

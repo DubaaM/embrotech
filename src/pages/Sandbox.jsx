@@ -3,8 +3,10 @@ import { useTranslation } from 'react-i18next'
 import { Link, useParams } from 'react-router-dom'
 import sampleLogo from '../assets/sandbox/sample-logo.svg'
 import ColorEditor from '../components/sandbox/ColorEditor.jsx'
+import EmbroideryStudio from '../components/sandbox/EmbroideryStudio.jsx'
 import { sandboxProducts } from '../data/sandboxProducts.js'
 import { isValidGarmentColor } from '../data/garmentViewerConfig.js'
+import { MAX_THREAD_COLORS } from '../data/threadColors.js'
 import {
   loadImageData,
   renderEmbroidery,
@@ -20,6 +22,8 @@ const MAX_FILE_SIZE = 5 * 1024 * 1024
 const MAX_SVG_FILE_SIZE = 2 * 1024 * 1024
 const FALLBACK_IMAGE_SIDE = 600
 const PREVIEW_IMAGE_SIDE = 480
+const PRODUCT_IMAGE_SIDE = 1024
+const MOBILE_PRODUCT_IMAGE_SIDE = 768
 const FILE_TYPES = {
   svg: { mimeType: 'image/svg+xml', isSvg: true },
   png: { mimeType: 'image/png', isSvg: false },
@@ -115,6 +119,7 @@ function Sandbox() {
   const [errorMessage, setErrorMessage] = useState('')
   const [isDragging, setIsDragging] = useState(false)
   const [threadColors, setThreadColors] = useState(4)
+  const [threadColorsAutomatic, setThreadColorsAutomatic] = useState(true)
   const [fabricId, setFabricId] = useState('cream')
   const [density, setDensity] = useState(2)
   const [treatWhiteAsBackground, setTreatWhiteAsBackground] = useState(true)
@@ -130,7 +135,7 @@ function Sandbox() {
 
   const fileInputRef = useRef(null)
   const canvasRef = useRef(null)
-  const editorHeadingRef = useRef(null)
+  const editorMainRef = useRef(null)
   const workerRef = useRef(null)
   const latestRequestRef = useRef(0)
   const uploadRequestRef = useRef(0)
@@ -149,6 +154,12 @@ function Sandbox() {
   const storageQueueRef = useRef(Promise.resolve())
 
   const selectedFabric = FABRICS.find((fabric) => fabric.id === fabricId)
+
+  useEffect(() => {
+    if (!storageReady) return undefined
+    document.body.classList.add('embrotech-studio-mode')
+    return () => document.body.classList.remove('embrotech-studio-mode')
+  }, [storageReady])
 
   function showProcessingError(error) {
     console.error('Embroidery preview could not be rendered.', error)
@@ -170,6 +181,21 @@ function Sandbox() {
         console.error('Sandbox storage could not be updated.', error)
         setStorageError(translateRef.current('sandbox.product.errors.storage'))
       })
+    return storageQueueRef.current
+  }
+
+  function persistCurrentSession() {
+    if (!sourceFile) return
+    window.clearTimeout(storageTimerRef.current)
+    const snapshot = {
+      version: 1,
+      file: { blob: sourceFile, name: sourceFile.name, type: sourceFile.type },
+      options: { threadColors, threadColorsAutomatic, fabricId, density, treatWhiteAsBackground, quality, relief },
+      colorReplacements,
+      productState,
+      step,
+    }
+    return queueStorage(() => saveSandboxSession(snapshot))
   }
 
   function clearSvgColorEditor() {
@@ -205,15 +231,28 @@ function Sandbox() {
       if (!context) {
         throw new Error('A 2D canvas context is unavailable for the preview.')
       }
+      const heightCanvas = output === 'product' ? document.createElement('canvas') : null
+      if (heightCanvas) {
+        heightCanvas.width = smallerImage.width
+        heightCanvas.height = smallerImage.height
+      }
+      const heightContext = heightCanvas?.getContext('2d')
+      if (heightCanvas && !heightContext) {
+        throw new Error('A 2D canvas context is unavailable for the stitch height map.')
+      }
 
       renderEmbroidery(context, smallerImage, {
         ...optionsRef.current,
         preview,
         transparentBackground: output === 'product',
-      })
+      }, heightContext)
       if (requestId === latestRequestRef.current) {
         if (output === 'product') {
-          setProductArtwork(cropEmbroidery(canvas))
+          setProductArtwork({
+            ...cropEmbroidery(canvas, heightCanvas),
+            relief: optionsRef.current.relief,
+            density: optionsRef.current.density,
+          })
           productPendingRef.current = false
           return
         }
@@ -237,6 +276,10 @@ function Sandbox() {
     uploadRequestRef.current += 1
     latestRequestRef.current += 1
     sourceImageDataRef.current = null
+    if (canvasRef.current) {
+      canvasRef.current.width = 0
+      canvasRef.current.height = 0
+    }
     if (objectUrlRef.current) {
       URL.revokeObjectURL(objectUrlRef.current)
       objectUrlRef.current = ''
@@ -249,8 +292,10 @@ function Sandbox() {
     setSvgHasText(false)
     setErrorMessage('')
     setStatus('empty')
+    setIsDragging(false)
     setTreatWhiteAsBackground(true)
     setThreadColors(4)
+    setThreadColorsAutomatic(true)
     setFabricId('cream')
     setDensity(2)
     setQuality('realistic')
@@ -373,7 +418,8 @@ function Sandbox() {
     }
     if (restored?.options) {
       const options = restored.options
-      setThreadColors(Number.isInteger(options.threadColors) && options.threadColors >= 2 && options.threadColors <= 8 ? options.threadColors : 4)
+      setThreadColors(Number.isInteger(options.threadColors) && options.threadColors >= 2 && options.threadColors <= MAX_THREAD_COLORS ? options.threadColors : 4)
+      setThreadColorsAutomatic(Boolean(options.threadColorsAutomatic))
       setFabricId(FABRICS.some((fabric) => fabric.id === options.fabricId) ? options.fabricId : 'cream')
       setDensity([1, 2, 3].includes(options.density) ? options.density : 2)
       setQuality(['simple', 'realistic'].includes(options.quality) ? options.quality : 'realistic')
@@ -406,6 +452,14 @@ function Sandbox() {
         const colorInfo = inspectSvgColors(svgText)
         if (uploadRequest !== uploadRequestRef.current) {
           return false
+        }
+        const shouldAutoSetThreadColors =
+          !restored || restored.options?.threadColorsAutomatic !== false
+        if (shouldAutoSetThreadColors && !colorInfo.hasUneditableColors) {
+          setThreadColors(Math.max(2, Math.min(MAX_THREAD_COLORS, colorInfo.colors.length)))
+          setThreadColorsAutomatic(true)
+        } else if (shouldAutoSetThreadColors) {
+          setThreadColorsAutomatic(false)
         }
         originalSvgTextRef.current = svgText
         colorReplacementsRef.current = replacements
@@ -504,6 +558,7 @@ function Sandbox() {
       const result = event.data
       if (result.requestId !== latestRequestRef.current) {
         result.bitmap?.close()
+        result.heightBitmap?.close()
         return
       }
 
@@ -535,12 +590,24 @@ function Sandbox() {
             const context = canvas.getContext('2d')
             if (!context) throw new Error('A 2D canvas context is unavailable for the product embroidery.')
             context.drawImage(result.bitmap, 0, 0)
-            setProductArtwork(cropEmbroidery(canvas))
+            if (!result.heightBitmap) throw new Error('The stitch height map is missing.')
+            const heightCanvas = document.createElement('canvas')
+            heightCanvas.width = result.width
+            heightCanvas.height = result.height
+            const heightContext = heightCanvas.getContext('2d')
+            if (!heightContext) throw new Error('A 2D canvas context is unavailable for the stitch height map.')
+            heightContext.drawImage(result.heightBitmap, 0, 0)
+            setProductArtwork({
+              ...cropEmbroidery(canvas, heightCanvas),
+              relief: optionsRef.current.relief,
+              density: optionsRef.current.density,
+            })
             productPendingRef.current = false
           } catch (error) {
             showProductError(error)
           } finally {
             result.bitmap.close()
+            result.heightBitmap?.close()
           }
           return
         }
@@ -580,7 +647,7 @@ function Sandbox() {
   }, [])
 
   useEffect(() => {
-    if (!sourceImageData) {
+    if (!sourceImageData || !storageReady) {
       return undefined
     }
 
@@ -633,6 +700,7 @@ function Sandbox() {
     quality,
     relief,
     sourceImageData,
+    storageReady,
     threadColors,
     treatWhiteAsBackground,
   ])
@@ -649,14 +717,18 @@ function Sandbox() {
     }
 
     try {
-      const data = sourceImageData.data.slice()
+      const maxSide = window.matchMedia('(max-width: 767px)').matches
+        ? MOBILE_PRODUCT_IMAGE_SIDE
+        : PRODUCT_IMAGE_SIDE
+      const productImage = resizeImageData(sourceImageData, maxSide)
+      const data = productImage.data
       worker.postMessage({
         data: data.buffer,
-        height: sourceImageData.height,
+        height: productImage.height,
         options: { ...optionsRef.current, transparentBackground: true },
         output: 'product',
         requestId,
-        width: sourceImageData.width,
+        width: productImage.width,
       }, [data.buffer])
     } catch (error) {
       console.error('The product embroidery request could not be sent.', error)
@@ -699,7 +771,7 @@ function Sandbox() {
     const snapshot = {
       version: 1,
       file: { blob: sourceFile, name: sourceFile.name, type: sourceFile.type },
-      options: { threadColors, fabricId, density, treatWhiteAsBackground, quality, relief },
+      options: { threadColors, threadColorsAutomatic, fabricId, density, treatWhiteAsBackground, quality, relief },
       colorReplacements,
       productState,
       step,
@@ -708,7 +780,7 @@ function Sandbox() {
       queueStorage(() => saveSandboxSession(snapshot))
     }, 500)
     return () => window.clearTimeout(storageTimerRef.current)
-  }, [storageReady, sourceFile, sourceImageData, status, threadColors, fabricId, density, treatWhiteAsBackground, quality, relief, colorReplacements, productState, step])
+  }, [storageReady, sourceFile, sourceImageData, status, threadColors, threadColorsAutomatic, fabricId, density, treatWhiteAsBackground, quality, relief, colorReplacements, productState, step])
 
   useEffect(
     () => () => {
@@ -769,6 +841,106 @@ function Sandbox() {
           ? errorMessage
           : ''
   const email = t('contact.info.emailValue').trim()
+
+  if (storageReady) {
+    return (
+      <>
+        {storageError ? <p className="px-4 pt-3 text-center text-sm text-red-800" role="alert">{storageError}</p> : null}
+        <div hidden={step !== 'editor'}>
+          <EmbroideryStudio
+            canvasRef={canvasRef}
+            clearPreview={clearPreview}
+            colorReplacements={colorReplacements}
+            density={density}
+            editorMainRef={editorMainRef}
+            errorMessage={errorMessage}
+            fileInputRef={fileInputRef}
+            handleDrop={handleDrop}
+            handleSvgColorChange={handleSvgColorChange}
+            hasMoreColors={Boolean(svgColorInfo?.hasMoreColors)}
+            hasPreview={hasPreview}
+            hasUneditableColors={Boolean(svgColorInfo?.hasUneditableColors)}
+            isDragging={isDragging}
+            isSvgFile={isSvgFile}
+            language={language}
+            onPersistBeforeNavigate={persistCurrentSession}
+            loadSample={() => void loadSample()}
+            onDensityChange={(nextDensity) => {
+              beginReprocessing()
+              setDensity(nextDensity)
+            }}
+            onDownload={downloadPreview}
+            onQualityChange={(nextQuality) => {
+              beginReprocessing()
+              setQuality(nextQuality)
+            }}
+            onReliefChange={(nextRelief) => {
+              beginReprocessing()
+              setRelief(nextRelief)
+            }}
+            onThreadColorsChange={(nextCount) => {
+              beginReprocessing()
+              setThreadColorsAutomatic(false)
+              setThreadColors(nextCount)
+            }}
+            onTreatWhiteAsBackgroundChange={(nextValue) => {
+              beginReprocessing()
+              setTreatWhiteAsBackground(nextValue)
+            }}
+            onTryOnGarment={() => {
+              setProductArtwork(null)
+              setProductError('')
+              setStep('product')
+            }}
+            previewUrl={previewUrl}
+            quality={quality}
+            relief={relief}
+            resetSvgColors={resetSvgColors}
+            setIsDragging={setIsDragging}
+            sourceFile={sourceFile}
+            status={status}
+            statusText={statusText}
+            svgColorInfo={svgColorInfo}
+            svgHasText={svgHasText}
+            t={t}
+            threadColors={threadColors}
+            treatWhiteAsBackground={treatWhiteAsBackground}
+          />
+        </div>
+        {step === 'product' && (productArtwork && status === 'done' ? (
+          <Suspense fallback={<p className="p-6 text-center" role="status">{t('sandbox.product.loading3d')}</p>}>
+            <ProductPreview
+              artwork={productArtwork}
+              color={selectedFabric.color}
+              onPersistBeforeNavigate={persistCurrentSession}
+              onBack={() => {
+                setStep('editor')
+                window.requestAnimationFrame(() => editorMainRef.current?.focus())
+              }}
+              onChange={setProductState}
+              state={productState}
+            />
+          </Suspense>
+        ) : (
+          <div className="mx-auto mt-10 max-w-2xl rounded-2xl bg-white p-6 text-center shadow">
+            <p role={productError || status === 'error' ? 'alert' : 'status'}>
+              {productError || (status === 'error' ? errorMessage : t('sandbox.product.processing'))}
+            </p>
+            <button
+              className="studio-button studio-button--secondary mt-4"
+              onClick={() => {
+                setStep('editor')
+                window.requestAnimationFrame(() => editorMainRef.current?.focus())
+              }}
+              type="button"
+            >
+              {t('sandbox.product.back')}
+            </button>
+          </div>
+        ))}
+      </>
+    )
+  }
 
   return (
     <section
@@ -873,6 +1045,7 @@ function Sandbox() {
                 onChange={handleSvgColorChange}
                 onReset={resetSvgColors}
                 replacements={colorReplacements}
+                selectedThreadCount={threadColors}
               />
             ) : null}
 
@@ -895,10 +1068,11 @@ function Sandbox() {
                 <input
                   className="mt-3 w-full accent-brand"
                   id="sandbox-thread-colors"
-                  max="8"
+                  max={MAX_THREAD_COLORS}
                   min="2"
                   onChange={(event) => {
                     beginReprocessing()
+                    setThreadColorsAutomatic(false)
                     setThreadColors(Number(event.target.value))
                   }}
                   type="range"
@@ -909,41 +1083,9 @@ function Sandbox() {
                   className="flex justify-between text-xs text-muted"
                 >
                   <span>2</span>
-                  <span>8</span>
+                  <span>{MAX_THREAD_COLORS}</span>
                 </div>
               </div>
-
-              <fieldset>
-                <legend className="font-semibold text-text">
-                  {t('sandbox.controls.fabric')}
-                </legend>
-                <div className="mt-3 flex flex-wrap gap-3">
-                  {FABRICS.map((fabric) => (
-                    <button
-                      aria-label={t(`sandbox.fabrics.${fabric.id}`)}
-                      aria-pressed={fabricId === fabric.id}
-                      className={`flex min-h-11 items-center gap-2 rounded-full border px-3 py-2 text-sm font-medium text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand ${
-                        fabricId === fabric.id
-                          ? 'border-brand ring-2 ring-brand/40'
-                          : 'border-border'
-                      }`}
-                      key={fabric.id}
-                      onClick={() => {
-                        beginReprocessing()
-                        setFabricId(fabric.id)
-                      }}
-                      type="button"
-                    >
-                      <span
-                        aria-hidden="true"
-                        className="size-5 rounded-full border border-black/20"
-                        style={{ backgroundColor: fabric.color }}
-                      />
-                      {t(`sandbox.fabrics.${fabric.id}`)}
-                    </button>
-                  ))}
-                </div>
-              </fieldset>
 
               <fieldset>
                 <legend className="font-semibold text-text">
@@ -1092,7 +1234,7 @@ function Sandbox() {
             aria-labelledby="sandbox-result-title"
             className="glass rounded-2xl p-6 sm:p-8 lg:sticky lg:top-24 lg:self-start"
           >
-            <h2 className="text-xl font-bold text-text" id="sandbox-result-title" ref={editorHeadingRef} tabIndex="-1">
+            <h2 className="text-xl font-bold text-text" id="sandbox-result-title">
               {t('sandbox.result.title')}
             </h2>
             <p
@@ -1174,21 +1316,6 @@ function Sandbox() {
           </section>
         </div>
 
-        {storageReady && step === 'product' ? (
-          productArtwork && status === 'done' ? (
-            <Suspense fallback={<p role="status">{t('sandbox.product.loading3d')}</p>}>
-              <ProductPreview artwork={productArtwork} color={selectedFabric.color} onBack={() => {
-                setStep('editor')
-                window.requestAnimationFrame(() => editorHeadingRef.current?.focus())
-              }} onChange={setProductState} state={productState} />
-            </Suspense>
-          ) : (
-            <div className="glass mx-auto mt-10 max-w-2xl rounded-2xl p-6">
-              <p role={productError || status === 'error' ? 'alert' : 'status'}>{productError || (status === 'error' ? errorMessage : t('sandbox.product.processing'))}</p>
-              <button className="mt-4 min-h-11 rounded-lg border border-border bg-surface px-5 py-2 font-semibold" onClick={() => setStep('editor')} type="button">{t('sandbox.product.back')}</button>
-            </div>
-          )
-        ) : null}
       </div>
     </section>
   )

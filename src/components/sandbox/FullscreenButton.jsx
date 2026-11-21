@@ -7,7 +7,7 @@ function FullscreenButton({ buttonRef, isFullscreen, onClick }) {
   return (
     <button
       aria-label={label}
-      className="inline-flex size-11 shrink-0 items-center justify-center rounded-xl border border-border bg-bg/75 text-text shadow-sm backdrop-blur-md motion-safe:transition motion-safe:duration-200 motion-safe:ease-out motion-safe:hover:scale-105 motion-safe:active:scale-95 motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+      className="studio-icon-button"
       onClick={onClick}
       ref={buttonRef}
       title={label}

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { sandboxProducts } from '../data/sandboxProducts.js'
-import { clampPlacement, getInitialPlacement, getSizeLimits } from './productPlacement.js'
+import { clampPlacement, getInitialPlacement, getSizeLimits, stitchNormalPixels } from './productPlacement.js'
 
 test('all presets fit within their garment region for wide and tall artwork', () => {
   for (const product of Object.values(sandboxProducts)) {
@@ -39,4 +39,18 @@ test('limits unusually tall logos without producing zero-sized or out-of-bounds 
   assert.ok(limits.max > 0)
   assert.equal(value.size, limits.max)
   assert.ok(value.size * product.pixelsPerCm / ratio <= placement.bounds.height + 1e-9)
+})
+
+test('stitch normals follow height gradients and stay neutral on flat areas', () => {
+  const heights = new Uint8ClampedArray(3 * 3 * 4)
+  heights[(1 * 3 + 1) * 4 + 3] = 255
+  const normals = stitchNormalPixels(heights, 3, 3)
+  const normal = (x, y) => Array.from(normals.slice((y * 3 + x) * 4, (y * 3 + x) * 4 + 4))
+
+  assert.deepEqual(normal(1, 1), [128, 128, 255, 255])
+  assert.ok(normal(0, 1)[0] < 128)
+  assert.ok(normal(2, 1)[0] > 128)
+  assert.ok(normal(1, 0)[1] > 128)
+  assert.ok(normal(1, 2)[1] < 128)
+  assert.deepEqual(normal(0, 0), [128, 128, 255, 255])
 })

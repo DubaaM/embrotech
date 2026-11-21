@@ -1,5 +1,6 @@
 // Replace these generic placeholders with Embrotech's real thread colors.
 export const ALLOW_CUSTOM_COLORS = true
+export const MAX_THREAD_COLORS = 12
 
 const threadColors = [
   { id: 'red', name: { sk: 'Červená', en: 'Red' }, hex: '#D62828' },

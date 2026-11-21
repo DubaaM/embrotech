@@ -1,4 +1,6 @@
-const MAX_COLORS = 8
+import { MAX_THREAD_COLORS } from '../data/threadColors.js'
+
+const MAX_COLORS = MAX_THREAD_COLORS
 const MAX_SAMPLES = 5000
 const ALPHA_THRESHOLD = 16
 const MAX_REALISTIC_STITCHES = 150000
@@ -938,7 +940,7 @@ function applyRelief(context, heightCanvas, intensity) {
   context.putImageData(pixels, 0, 0)
 }
 
-function renderRealisticEmbroidery(context, masks, options) {
+function renderRealisticEmbroidery(context, masks, options, productHeightContext) {
   const width = context.canvas.width
   const height = context.canvas.height
   const heightCanvas = createScratchCanvas(context, width, height)
@@ -956,7 +958,7 @@ function renderRealisticEmbroidery(context, masks, options) {
 
   drawDropShadow(context, masks, {
     blur: 6,
-    colorOpacity: 0.35,
+    colorOpacity: 0.35 * (options.transparentBackground ? (options.relief ?? 55) / 100 : 1),
     offsetX: 3,
     offsetY: 4,
     shadowOpacity: 0.35,
@@ -978,11 +980,12 @@ function renderRealisticEmbroidery(context, masks, options) {
     drawSatinBorder(context, heightContext, mask, stitchBudget)
   }
 
+  productHeightContext?.drawImage(heightCanvas, 0, 0)
   applyRelief(context, heightCanvas, options.relief ?? 55)
 }
 
 /* Render the complete fabric and embroidery layers onto the supplied canvas. */
-export function renderEmbroidery(context, imageData, options) {
+export function renderEmbroidery(context, imageData, options, productHeightContext = null) {
   const quantized = quantizeColors(
     imageData,
     options.threadColors,
@@ -1002,9 +1005,14 @@ export function renderEmbroidery(context, imageData, options) {
       return
     }
 
-    drawDropShadow(context, masks)
+    drawDropShadow(context, masks, {
+      colorOpacity: 0.22 * (options.transparentBackground ? (options.relief ?? 55) / 100 : 1),
+    })
     for (const { color, mask } of masks) {
       fillWithThread(context, mask, color, options.density)
+      if (productHeightContext) {
+        fillWithThread(productHeightContext, mask, [255, 255, 255], options.density)
+      }
     }
     for (const { color, mask } of masks) {
       stitchedBorder(context, mask, color)
@@ -1013,7 +1021,7 @@ export function renderEmbroidery(context, imageData, options) {
     return
   }
 
-  renderRealisticEmbroidery(context, masks, options)
+  renderRealisticEmbroidery(context, masks, options, productHeightContext)
 }
 
 /* Resize ImageData with nearest-neighbor sampling for the main-thread fallback. */

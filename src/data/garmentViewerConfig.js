@@ -2,7 +2,7 @@ export const DEFAULT_GARMENT_COLOR = '#FEF3E2'
 
 export const GARMENT_VIEWER_SETTINGS = {
   autoRotateByDefault: false,
-  cameraDistance: 1.65,
+  cameraDistance: 1.5,
   colorTransitionMs: 300,
   maxPixelRatio: 2,
   maxZoomDistance: 3,

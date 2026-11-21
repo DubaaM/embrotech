@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next'
 
-function ThemeToggle({ theme, toggleTheme }) {
+function ThemeToggle({ theme, toggleTheme, className = '' }) {
   const { t } = useTranslation()
   const isDark = theme === 'dark'
 
@@ -8,7 +8,7 @@ function ThemeToggle({ theme, toggleTheme }) {
     <button
       aria-label={t(isDark ? 'theme.switchToLight' : 'theme.switchToDark')}
       aria-pressed={isDark}
-      className="inline-flex size-10 shrink-0 items-center justify-center rounded-md border border-border bg-surface p-2 text-text motion-safe:transition motion-safe:duration-200 motion-safe:ease-out motion-safe:hover:border-brand motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+      className={`inline-flex size-10 shrink-0 items-center justify-center rounded-md border border-border bg-surface p-2 text-text motion-safe:transition motion-safe:duration-200 motion-safe:ease-out motion-safe:hover:border-brand motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand ${className}`}
       onClick={toggleTheme}
       type="button"
     >

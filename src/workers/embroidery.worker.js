@@ -21,12 +21,18 @@ self.addEventListener('message', (event) => {
     }
 
     const imageData = new ImageData(new Uint8ClampedArray(data), width, height)
-    renderEmbroidery(context, imageData, { ...options, preview })
+    const heightCanvas = output === 'product' ? new OffscreenCanvas(width, height) : null
+    const heightContext = heightCanvas?.getContext('2d')
+    if (heightCanvas && !heightContext) {
+      throw new Error('A worker 2D canvas context is unavailable for the stitch height map.')
+    }
+    renderEmbroidery(context, imageData, { ...options, preview }, heightContext)
     const bitmap = canvas.transferToImageBitmap()
+    const heightBitmap = heightCanvas?.transferToImageBitmap()
 
     self.postMessage(
-      { bitmap, height, output, preview, requestId, type: 'result', width },
-      [bitmap],
+      { bitmap, heightBitmap, height, output, preview, requestId, type: 'result', width },
+      heightBitmap ? [bitmap, heightBitmap] : [bitmap],
     )
   } catch (error) {
     self.postMessage({

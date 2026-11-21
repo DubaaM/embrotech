@@ -1,3 +1,6 @@
+import { CAP_REGION_WIDTH_CM } from '../utils/capProjection.js'
+import { SHIRT_REGION_WIDTH_CM } from '../utils/shirtProjection.js'
+
 const shirtBody = { x: 110, y: 120, width: 180, height: 220 }
 
 export const sandboxProducts = {
@@ -12,6 +15,15 @@ export const sandboxProducts = {
       backNeck: { view: 'back', x: 200, y: 125, size: 7, bounds: shirtBody },
     },
   },
+  cap: {
+    range: [2, 10],
+    pixelsPerCm: 180 / CAP_REGION_WIDTH_CM,
+    placements: {
+      frontCenter: {
+        view: 'front', x: 200, y: 195, size: 6,
+        bounds: { x: 140, y: 160, width: 120, height: 70 },
+      },
+    },
+  },
 }
-import { SHIRT_REGION_WIDTH_CM } from '../utils/shirtProjection.js'
 

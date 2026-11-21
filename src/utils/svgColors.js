@@ -1,5 +1,17 @@
-const MAX_EDITABLE_COLORS = 12
+import { MAX_THREAD_COLORS } from '../data/threadColors.js'
+
+const MAX_EDITABLE_COLORS = MAX_THREAD_COLORS
 const SKIPPED_COLORS = new Set(['none', 'transparent', 'currentcolor'])
+const FILLED_ELEMENTS = new Set([
+  'circle',
+  'ellipse',
+  'path',
+  'polygon',
+  'polyline',
+  'rect',
+  'text',
+  'use',
+])
 
 function parseSvgDocument(svgText) {
   const document = new DOMParser().parseFromString(svgText, 'image/svg+xml')
@@ -91,6 +103,38 @@ function getInlinePaintValues(styleText) {
     })
 }
 
+function hasFillDeclaration(element) {
+  if (element.hasAttribute('fill')) {
+    return true
+  }
+
+  return element.hasAttribute('style') && element
+    .getAttribute('style')
+    .split(';')
+    .some((declaration) => declaration.slice(0, declaration.indexOf(':')).trim().toLowerCase() === 'fill')
+}
+
+function usesDefaultBlackFill(element) {
+  if (!FILLED_ELEMENTS.has(element.localName.toLowerCase())) {
+    return false
+  }
+
+  for (let ancestor = element; ancestor; ancestor = ancestor.parentElement) {
+    if (hasFillDeclaration(ancestor)) {
+      return false
+    }
+  }
+
+  return true
+}
+
+function hasUneditableStyles(document, elements) {
+  return (
+    document.getElementsByTagName('style').length > 0 ||
+    elements.some((element) => element.hasAttribute('class'))
+  )
+}
+
 function getPaintValues(element) {
   const values = []
   for (const property of ['fill', 'stroke']) {
@@ -111,6 +155,7 @@ export function inspectSvgColors(svgText) {
   const elements = [root, ...Array.from(root.getElementsByTagName('*'))]
   const context = getColorContext()
   const groupedColors = new Map()
+  const hasUneditableColors = hasUneditableStyles(document, elements)
 
   for (const element of elements) {
     const elementColors = new Set()
@@ -119,6 +164,9 @@ export function inspectSvgColors(svgText) {
       if (color) {
         elementColors.add(color)
       }
+    }
+    if (!hasUneditableColors && usesDefaultBlackFill(element)) {
+      elementColors.add('#000000')
     }
     for (const color of elementColors) {
       const group = groupedColors.get(color) ?? new Set()
@@ -135,9 +183,7 @@ export function inspectSvgColors(svgText) {
   return {
     colors: colors.slice(0, MAX_EDITABLE_COLORS),
     hasMoreColors: colors.length > MAX_EDITABLE_COLORS,
-    hasUneditableColors:
-      document.getElementsByTagName('style').length > 0 ||
-      elements.some((element) => element.hasAttribute('class')),
+    hasUneditableColors,
   }
 }
 
@@ -189,6 +235,8 @@ export function replaceSvgColors(svgText, colorReplacements) {
 
   const root = document.documentElement
   const elements = [root, ...Array.from(root.getElementsByTagName('*'))]
+  const canReplaceDefaultBlack = !hasUneditableStyles(document, elements)
+  const defaultBlackReplacement = replacements.get('#000000')
   for (const element of elements) {
     for (const property of ['fill', 'stroke']) {
       if (!element.hasAttribute(property)) {
@@ -206,6 +254,9 @@ export function replaceSvgColors(svgText, colorReplacements) {
         'style',
         replaceInlinePaints(element.getAttribute('style'), replacements, context),
       )
+    }
+    if (canReplaceDefaultBlack && defaultBlackReplacement && usesDefaultBlackFill(element)) {
+      element.setAttribute('fill', defaultBlackReplacement)
     }
   }
 
