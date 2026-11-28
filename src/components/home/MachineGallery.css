@@ -1,0 +1,196 @@
+.machine-gallery {
+  padding-block: clamp(4rem, 7vw, 6rem);
+}
+
+.machine-gallery-heading {
+  padding-inline: 1rem;
+}
+
+.machine-gallery-pin {
+  margin-top: 2.5rem;
+}
+
+.machine-gallery-viewport {
+  min-width: 0;
+}
+
+.machine-gallery-track {
+  position: relative;
+  display: flex;
+  width: 100%;
+  gap: 1rem;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  padding: 0 max(1rem, calc((100% - 560px) / 2)) 0.75rem;
+  scroll-padding-inline: max(1rem, calc((100% - 560px) / 2));
+  scroll-snap-type: x mandatory;
+  scrollbar-color: var(--border) transparent;
+  scrollbar-width: thin;
+  -webkit-overflow-scrolling: touch;
+}
+
+.machine-gallery-track:focus-visible,
+.machine-gallery-arrow:focus-visible,
+.machine-gallery-image-button:focus-visible {
+  outline: 3px solid var(--brand);
+  outline-offset: -3px;
+}
+
+.machine-gallery-slide {
+  display: flex;
+  flex: 0 0 min(82vw, 560px);
+  flex-direction: column;
+  min-width: 0;
+  aspect-ratio: 1;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 24px;
+  background: var(--surface);
+  box-shadow: 0 10px 28px rgb(42 26 14 / 0.12);
+  scroll-snap-align: start;
+}
+
+.machine-gallery-image-button {
+  display: block;
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+  overflow: hidden;
+  cursor: pointer;
+}
+
+.machine-gallery-image-button img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.machine-gallery-controls {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+  padding: 1rem;
+}
+
+.machine-gallery-arrow {
+  display: inline-flex;
+  width: 44px;
+  height: 44px;
+  flex: 0 0 44px;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--text);
+  cursor: pointer;
+}
+
+.machine-gallery-arrow:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.machine-gallery-arrow svg {
+  width: 20px;
+  height: 20px;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 2;
+}
+
+.machine-gallery-status {
+  display: flex;
+  width: min(38vw, 200px);
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.4rem 0.65rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--glass-fallback-bg);
+  color: var(--text);
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.machine-gallery-progress {
+  height: 3px;
+  flex: 1;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--border);
+}
+
+.machine-gallery-progress span {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: var(--brand);
+  transform: scaleX(0.1667);
+  transform-origin: left center;
+}
+
+.machine-gallery-more {
+  padding: 1.5rem 1rem 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .gallery-reveals-ready .machine-gallery-slide {
+    transition: opacity 350ms ease, transform 350ms ease;
+  }
+
+  .gallery-reveals-ready .machine-gallery-slide:not(.is-visible):not(:focus-within) {
+    opacity: 0.6;
+    transform: scale(0.96);
+  }
+}
+
+@media (min-width: 1024px) and (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .machine-gallery[data-pinned='true'] .machine-gallery-pin {
+    height: calc(100vh + var(--gallery-distance, 0px));
+    height: calc(100dvh + var(--gallery-distance, 0px));
+    margin-top: 0;
+  }
+
+  .machine-gallery[data-pinned='true'] .machine-gallery-viewport {
+    --gallery-slide-size: min(62vw, 65svh, calc(100dvh - 180px));
+    position: sticky;
+    top: 0;
+    display: flex;
+    height: 100vh;
+    height: 100dvh;
+    flex-direction: column;
+    justify-content: center;
+    overflow: clip;
+    padding-top: 5.5rem;
+  }
+
+  .machine-gallery[data-pinned='true'] .machine-gallery-track {
+    width: max-content;
+    flex: 0 0 auto;
+    overflow: visible;
+    padding: 0 calc((100vw - var(--gallery-slide-size)) / 2);
+    scroll-snap-type: none;
+  }
+
+  .machine-gallery[data-pinned='true'] .machine-gallery-slide {
+    flex-basis: var(--gallery-slide-size);
+    scroll-snap-align: none;
+  }
+
+  .machine-gallery[data-pinned='true'] .machine-gallery-image-button img {
+    width: calc(100% + 80px);
+    max-width: none;
+    margin-left: -40px;
+  }
+
+  .machine-gallery[data-pinned='true'] .is-scrolling .machine-gallery-track,
+  .machine-gallery[data-pinned='true'] .is-scrolling .machine-gallery-slide,
+  .machine-gallery[data-pinned='true'] .is-scrolling .machine-gallery-image-button img {
+    will-change: transform, opacity;
+  }
+}

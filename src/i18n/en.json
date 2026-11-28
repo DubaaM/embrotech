@@ -37,10 +37,13 @@
     },
     "gallery": {
       "title": "A closer look at embroidery",
-      "description": "Explore the details of embroidery made for workwear and promotional textiles.",
       "openPhoto": "View photo: {{caption}}",
       "closeLightbox": "Close photo",
       "allExamples": "See all examples",
+      "carousel": "Embroidery photo gallery",
+      "previous": "Previous photo",
+      "next": "Next photo",
+      "position": "Photo {{current}} of {{total}}",
       "defaultPhoto": {
         "alt": "Close-up of machine embroidery on fabric",
         "caption": "Machine embroidery detail"
@@ -63,12 +66,12 @@
           "caption": "A colorful crest embroidered on dark fabric"
         },
         "nike": {
-          "alt": "White embroidery on dark fabric",
-          "caption": "White embroidery on dark fabric"
+          "alt": "Black swoosh embroidered on gray fabric",
+          "caption": "Black embroidery on gray fabric"
         },
         "shell": {
-          "alt": "Black embroidery on light fabric",
-          "caption": "Black embroidery on light fabric"
+          "alt": "Red and yellow shell design embroidered on dark fabric",
+          "caption": "Colorful embroidery on dark fabric"
         }
       }
     },
@@ -452,10 +455,36 @@
     }
   },
   "about": {
+    "editorial": {
+      "headline": "Every stitch has its place",
+      "illustration": "Illustrative image",
+      "statsEyebrow": "Our footprint",
+      "garmentsEyebrow": "Embroidery for your textiles",
+      "garmentsPrefix": "We embroider on",
+      "chooseGarment": "Choose a type of textile",
+      "pauseGarments": "Pause garment rotation",
+      "resumeGarments": "Resume garment rotation",
+      "pauseLogos": "Pause logo scrolling",
+      "resumeLogos": "Resume logo scrolling",
+      "garments": {
+        "shirt": { "word": "T-shirts", "alt": "T-shirt with an embroidered design" },
+        "cap": { "word": "caps", "alt": "Cap with an embroidered design" },
+        "jacket": { "word": "jackets", "alt": "Jacket with an embroidered design" },
+        "workwear": { "word": "workwear" }
+      },
+      "workwearPlaceholder": "Placeholder for a workwear photograph",
+      "workshopPlaceholder": "Placeholder for a workshop photograph",
+      "clientsEyebrow": "Working together",
+      "clientsTitle": "Our customers",
+      "clientsNotice": "The logos shown are illustrative placeholders only.",
+      "logoPlaceholder": "Logo placeholder",
+      "ctaTitle": "Have a design? We'll embroider it.",
+      "footerNavigation": "Footer navigation"
+    },
     "hero": {
       "eyebrow": "Embrotech",
       "title": "About us",
-      "description": "We use machine embroidery to bring designs to workwear and promotional textiles."
+      "description": "For 25 years, we have been turning your logos, lettering and motifs into quality machine embroidery. We adapt every design to the material and the final look, and treat every customer individually."
     },
     "story": {
       "eyebrow": "Who we are",
@@ -464,7 +493,7 @@
       "imageAlt": "Illustrative view of an embroidery machine with textiles under its stitching heads"
     },
     "stats": {
-      "title": "Numbers for illustration",
+      "title": "Our numbers",
       "exampleNotice": "These figures are examples only and do not represent actual company data.",
       "items": {
         "experience": "Years of experience",

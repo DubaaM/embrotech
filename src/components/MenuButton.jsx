@@ -8,7 +8,7 @@ function MenuButton({ isOpen, menuId, onClick, buttonRef }) {
       aria-controls={menuId}
       aria-expanded={isOpen}
       aria-label={t(isOpen ? 'navigation.closeMenu' : 'navigation.openMenu')}
-      className="inline-flex size-10 items-center justify-center rounded-lg border border-border bg-surface text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand md:hidden"
+      className="inline-flex size-10 items-center justify-center rounded-lg border border-border bg-surface text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand lg:hidden"
       onClick={onClick}
       ref={buttonRef}
       type="button"

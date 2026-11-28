@@ -1,5 +1,6 @@
 import { useRef } from 'react'
 import { matchPath, useLocation } from 'react-router-dom'
+import { FEATURES } from '../config'
 import useBackgroundStitch from '../hooks/useBackgroundStitch'
 
 function StitchCanvas() {
@@ -11,7 +12,7 @@ function StitchCanvas() {
 
 function BackgroundStitch() {
   const { pathname } = useLocation()
-  const isSandbox = matchPath('/:language/skusobna', pathname) || matchPath('/:language/try-it', pathname)
+  const isSandbox = FEATURES.sandbox && (matchPath('/:language/skusobna', pathname) || matchPath('/:language/try-it', pathname))
   return isSandbox ? null : <StitchCanvas />
 }
 

@@ -2,7 +2,9 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, NavLink, useLocation, useParams } from 'react-router-dom'
 import logo from '../assets/logo/Logo.jpg'
+import { FEATURES } from '../config'
 import useTheme from '../hooks/useTheme'
+import ArrowButton from './ArrowButton'
 import LanguageSwitcher from './LanguageSwitcher'
 import MenuButton from './MenuButton'
 import ThemeToggle from './ThemeToggle'
@@ -14,9 +16,8 @@ const navigationItems = [
   { key: 'about', path: 'about' },
   { key: 'production', path: 'production' },
   { key: 'examples', path: 'examples' },
-  { key: 'sandbox', path: { sk: 'skusobna', en: 'try-it' } },
+  ...(FEATURES.sandbox ? [{ key: 'sandbox', path: { sk: 'skusobna', en: 'try-it' } }] : []),
   { key: 'news', path: 'news' },
-  { key: 'contact', path: 'contact' },
 ]
 
 function NavigationLinks({ language, isMobile = false, onNavigate }) {
@@ -33,7 +34,7 @@ function NavigationLinks({ language, isMobile = false, onNavigate }) {
     }
 
     const updateIndicator = () => {
-      const activeLink = nav.querySelector('[aria-current="page"]')
+      const activeLink = nav.querySelector('[data-navigation-link][aria-current="page"]')
 
       if (!activeLink) {
         indicator.style.opacity = '0'
@@ -75,6 +76,7 @@ function NavigationLinks({ language, isMobile = false, onNavigate }) {
           <NavLink
             end
             key={key}
+            data-navigation-link
             className={({ isActive }) =>
               `group relative z-10 inline-flex ${
                 isMobile ? 'min-h-12 w-full' : 'min-h-10'
@@ -100,11 +102,22 @@ function Header() {
   const { language } = useParams()
   const { theme, toggleTheme } = useTheme()
   const [isMenuOpen, setIsMenuOpen] = useState(false)
+  const [isScrolled, setIsScrolled] = useState(() => window.scrollY > 0)
   const menuRef = useRef(null)
   const menuButtonRef = useRef(null)
   function closeMenu() {
     setIsMenuOpen(false)
   }
+
+  useEffect(() => {
+    function handleScroll() {
+      setIsScrolled(window.scrollY > 0)
+    }
+
+    window.addEventListener('scroll', handleScroll, { passive: true })
+    handleScroll()
+    return () => window.removeEventListener('scroll', handleScroll)
+  }, [])
 
   useEffect(() => {
     if (!isMenuOpen) {
@@ -128,7 +141,7 @@ function Header() {
     }
 
     function handleResize() {
-      if (window.matchMedia('(min-width: 768px)').matches) {
+      if (window.matchMedia('(min-width: 1024px)').matches) {
         closeMenu()
       }
     }
@@ -148,8 +161,8 @@ function Header() {
   }, [isMenuOpen])
 
   return (
-    <header className="site-header glass-strong sticky top-3 z-30 mx-3 mt-3 rounded-2xl border border-border shadow-md">
-      <div className="mx-auto grid max-w-6xl grid-cols-[1fr_auto] items-center gap-x-3 px-4 py-4 md:grid-cols-[1fr_auto_1fr]">
+    <header className={`site-header glass-strong sticky top-3 z-30 mx-3 mt-3 rounded-2xl border border-border shadow-md${isScrolled ? ' site-header-scrolled' : ''}`}>
+      <div className="mx-auto grid max-w-6xl grid-cols-[1fr_auto] items-center gap-x-3 px-4 py-4 lg:grid-cols-[auto_1fr_auto]">
         <Link
           className="inline-flex items-center gap-2 justify-self-start text-lg font-bold tracking-wide text-text sm:text-xl"
           to={`/${language}`}
@@ -167,14 +180,19 @@ function Header() {
 
         <nav
           aria-label={t('navigation.label')}
-          className="relative hidden items-center justify-center gap-1 md:flex"
+          className="relative hidden items-center justify-center gap-1 lg:flex"
         >
           <NavigationLinks language={language} />
         </nav>
 
         <div className="flex items-center justify-self-end gap-2 sm:gap-3">
+          <div className="hidden lg:block">
+            <ArrowButton to={`/${language}/contact`}>
+              {t('navigation.contact')}
+            </ArrowButton>
+          </div>
           <ThemeToggle theme={theme} toggleTheme={toggleTheme} />
-          <div className="hidden items-center gap-2 md:flex sm:gap-3">
+          <div className="hidden items-center gap-2 lg:flex sm:gap-3">
             <LanguageSwitcher onNavigate={closeMenu} />
           </div>
           <MenuButton
@@ -189,7 +207,7 @@ function Header() {
       <nav
         aria-hidden={!isMenuOpen}
         aria-label={t('navigation.label')}
-        className={`glass-strong absolute left-0 top-full z-50 flex max-h-[calc(100dvh-4rem)] w-full flex-col items-center gap-2 overflow-y-auto rounded-2xl border border-border px-4 py-4 shadow-lg md:hidden motion-safe:transition-all motion-safe:duration-300 motion-safe:ease-out motion-reduce:transition-none ${
+        className={`glass-strong absolute left-0 top-full z-50 flex max-h-[calc(100dvh-4rem)] w-full flex-col items-center gap-2 overflow-y-auto rounded-2xl border border-border px-4 py-4 shadow-lg lg:hidden motion-safe:transition-all motion-safe:duration-300 motion-safe:ease-out motion-reduce:transition-none ${
           isMenuOpen
             ? 'visible translate-y-0 pointer-events-auto opacity-100'
             : 'invisible -translate-y-2 pointer-events-none opacity-0'
@@ -206,6 +224,9 @@ function Header() {
         <div className="mt-2 flex w-full flex-wrap items-center justify-center gap-4 border-t border-border pt-4">
           <LanguageSwitcher onNavigate={closeMenu} />
         </div>
+        <ArrowButton className="w-full" onClick={closeMenu} to={`/${language}/contact`}>
+          {t('navigation.contact')}
+        </ArrowButton>
       </nav>
     </header>
   )

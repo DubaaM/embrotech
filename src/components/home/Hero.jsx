@@ -1,23 +1,97 @@
+import { useState, useSyncExternalStore } from 'react'
+import { preload } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import { Link, useParams } from 'react-router-dom'
+import useTheme from '../../hooks/useTheme'
 
 const THREAD_HUES = [22, 45, 170, 205, 22, 45, 170, 205, 22]
 const LETTER_STITCH_INTERVAL = 1.5
 
+function subscribeToMotion(callback) {
+  const media = window.matchMedia('(prefers-reduced-motion: reduce)')
+  media.addEventListener('change', callback)
+  return () => media.removeEventListener('change', callback)
+}
+
+function getReducedMotion() {
+  return window.matchMedia('(prefers-reduced-motion: reduce)').matches
+}
+
+function HeroVideo() {
+  const [hasPlayed, setHasPlayed] = useState(false)
+  const [hasError, setHasError] = useState(false)
+
+  return (
+    <video
+      aria-hidden="true"
+      autoPlay
+      className={`home-hero-video${hasPlayed && !hasError ? ' is-visible' : ''}`}
+      loop
+      muted
+      onError={(event) => {
+        console.error('Unable to load the hero video.', event.currentTarget.error)
+        setHasError(true)
+      }}
+      onPlaying={() => setHasPlayed(true)}
+      playsInline
+      preload="metadata"
+      src={`${import.meta.env.BASE_URL}videos/home-hero.mp4`}
+    />
+  )
+}
+
 function Hero() {
   const { t } = useTranslation()
   const { language } = useParams()
+  const { theme } = useTheme()
+  const reducedMotion = useSyncExternalStore(subscribeToMotion, getReducedMotion, () => true)
   const title = t('home.title')
   const titleAccent = t('home.titleAccent')
   const titleCharacters = Array.from(titleAccent)
+  const imageBase = `${import.meta.env.BASE_URL}images/home/hero-${theme}`
+  const portraitSources = `${imageBase}-portrait-640.webp 640w, ${imageBase}-portrait-896.webp 896w`
+  const landscapeSources = `${imageBase}-1440.webp 1440w, ${imageBase}-2560.webp 2560w`
+
+  preload(`${imageBase}-portrait-640.webp`, {
+    as: 'image',
+    imageSrcSet: portraitSources,
+    imageSizes: '100vw',
+    media: '(max-width: 767px) and (orientation: portrait)',
+    fetchPriority: 'high',
+  })
+  preload(`${imageBase}-1440.webp`, {
+    as: 'image',
+    imageSrcSet: landscapeSources,
+    imageSizes: '100vw',
+    media: '(min-width: 768px), (orientation: landscape)',
+    fetchPriority: 'high',
+  })
 
   return (
     <section
       aria-labelledby="home-hero-title"
-      className="home-hero mx-3 mt-4 flex min-h-[60vh] items-start px-6 sm:px-10 md:min-h-[70vh] lg:px-12"
+      className="home-hero px-6 sm:px-10 lg:px-12"
     >
-      <div className="w-full max-w-xl py-10 motion-safe:animate-fade-in-up motion-reduce:animate-none sm:py-12">
-        <div>
+      <picture aria-hidden="true" className="home-hero-picture">
+        <source
+          media="(max-width: 767px) and (orientation: portrait)"
+          sizes="100vw"
+          srcSet={portraitSources}
+        />
+        <img
+          alt=""
+          className="home-hero-image"
+          fetchPriority="high"
+          height="1344"
+          sizes="100vw"
+          src={`${imageBase}-1440.webp`}
+          srcSet={landscapeSources}
+          width="3168"
+        />
+      </picture>
+      {!reducedMotion && <HeroVideo />}
+      <div className="home-hero-content w-full max-w-xl motion-safe:animate-fade-in-up motion-reduce:animate-none">
+        <div className="home-hero-copy">
           <h1
             aria-label={`${title} ${titleAccent}`}
             className="home-hero-title max-w-3xl text-text"
@@ -56,22 +130,21 @@ function Hero() {
             </span>
           </h1>
 
-          <div className="mt-8 flex flex-col items-start gap-3 sm:flex-row">
-            <Link
-              className="glass home-hero-primary inline-flex min-h-12 w-full items-center justify-center rounded-lg px-6 py-3 font-semibold motion-safe:transition motion-safe:duration-200 motion-safe:ease-out motion-safe:hover:scale-105 motion-safe:active:scale-95 motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white sm:w-auto"
-              to={`/${language}/examples`}
-            >
-              {t('home.hero.workLink')}
-            </Link>
-            <Link
-              className="glass home-hero-contact inline-flex min-h-12 w-full items-center justify-center rounded-lg px-6 py-3 font-semibold motion-safe:transition motion-safe:duration-200 motion-safe:ease-out motion-safe:hover:scale-105 motion-safe:active:scale-95 motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand sm:w-auto"
-              to={`/${language}/contact`}
-            >
-              {t('home.hero.contactLink')}
-            </Link>
+          <div className="home-hero-actions mt-8 flex flex-col items-start gap-3 sm:flex-row">
+            
+            
           </div>
         </div>
       </div>
+      <svg
+        aria-hidden="true"
+        className="home-hero-wave"
+        focusable="false"
+        preserveAspectRatio="none"
+        viewBox="0 0 1440 120"
+      >
+        <path d="M0 54 C250 6 420 100 720 72 C1010 45 1190 12 1440 58 L1440 120 L0 120 Z" />
+      </svg>
     </section>
   )
 }

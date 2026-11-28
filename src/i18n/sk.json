@@ -37,10 +37,13 @@
     },
     "gallery": {
       "title": "Výšivka zblízka",
-      "description": "Pozrite si detaily výšiviek, ktoré vznikajú na pracovnom a reklamnom textile.",
       "openPhoto": "Zobraziť fotografiu: {{caption}}",
       "closeLightbox": "Zavrieť fotografiu",
       "allExamples": "Pozrieť všetky príklady",
+      "carousel": "Galéria fotografií výšiviek",
+      "previous": "Predchádzajúca fotografia",
+      "next": "Nasledujúca fotografia",
+      "position": "Fotografia {{current}} z {{total}}",
       "defaultPhoto": {
         "alt": "Detail strojovej výšivky na textile",
         "caption": "Detail strojovej výšivky"
@@ -63,12 +66,12 @@
           "caption": "Farebný znak vyšitý na tmavom textile"
         },
         "nike": {
-          "alt": "Biela výšivka na tmavom textile",
-          "caption": "Biela výšivka na tmavom textile"
+          "alt": "Čierny oblúkový motív vyšitý na sivom textile",
+          "caption": "Čierna výšivka na sivom textile"
         },
         "shell": {
-          "alt": "Čierna výšivka na svetlom textile",
-          "caption": "Čierna výšivka na svetlom textile"
+          "alt": "Červeno-žltý motív mušle vyšitý na tmavom textile",
+          "caption": "Farebná výšivka na tmavom textile"
         }
       }
     },
@@ -452,10 +455,36 @@
     }
   },
   "about": {
+    "editorial": {
+      "headline": "Každý steh má svoje miesto.",
+      "illustration": "Ilustračná fotografia",
+      "statsEyebrow": "Naša stopa",
+      "garmentsEyebrow": "Výšivka pre váš textil",
+      "garmentsPrefix": "Vyšívame na",
+      "chooseGarment": "Vyberte druh textilu",
+      "pauseGarments": "Pozastaviť striedanie textilu",
+      "resumeGarments": "Spustiť striedanie textilu",
+      "pauseLogos": "Pozastaviť posúvanie log",
+      "resumeLogos": "Spustiť posúvanie log",
+      "garments": {
+        "shirt": { "word": "tričká", "alt": "Tričko s vyšívaným motívom" },
+        "cap": { "word": "šiltovky", "alt": "Šiltovka s vyšívaným motívom" },
+        "jacket": { "word": "bundy", "alt": "Bunda s vyšívaným motívom" },
+        "workwear": { "word": "pracovný odev" }
+      },
+      "workwearPlaceholder": "Miesto pre fotografiu pracovného odevu",
+      "workshopPlaceholder": "Miesto pre fotografiu dielne",
+      "clientsEyebrow": "Spolupráca",
+      "clientsTitle": "Naši zákazníci",
+      "clientsNotice": "Logá sú zatiaľ iba ilustračné zástupné miesta.",
+      "logoPlaceholder": "Miesto pre logo",
+      "ctaTitle": "Máte motív? Vyšijeme ho.",
+      "footerNavigation": "Odkazy v pätičke"
+    },
     "hero": {
       "eyebrow": "Embrotech",
       "title": "O nás",
-      "description": "Strojovou výšivkou premieňame motívy na súčasť pracovného a reklamného textilu."
+      "description": "Už 25 rokov premieňame vaše logá, nápisy a motívy na kvalitnú strojovú výšivku. Každý návrh prispôsobujeme materiálu aj výslednému vzhľadu a k zákazníkom pristupujeme individuálne."
     },
     "story": {
       "eyebrow": "Kto sme",

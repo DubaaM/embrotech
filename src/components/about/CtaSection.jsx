@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import { Link, useParams } from 'react-router-dom'
+import { FEATURES } from '../../config'
 import GlassCard from './GlassCard'
 import './about.css'
 
@@ -17,9 +18,11 @@ function CtaSection({ translationKey = 'about.cta', headingId = 'about-cta-title
             <Link className="about-cta-link" to={`/${language}/contact`}>
               {t(`${translationKey}.button`)}
             </Link>
-            <Link className="about-cta-link about-cta-link--secondary" to={`/${language}/${language === 'sk' ? 'skusobna' : 'try-it'}`}>
-              {t('about.cta.tryButton')}
-            </Link>
+            {FEATURES.sandbox && (
+              <Link className="about-cta-link about-cta-link--secondary" to={`/${language}/${language === 'sk' ? 'skusobna' : 'try-it'}`}>
+                {t('about.cta.tryButton')}
+              </Link>
+            )}
           </div>
         </GlassCard>
       </div>

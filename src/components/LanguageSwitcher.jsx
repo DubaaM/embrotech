@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
+import { FEATURES } from '../config'
 
 function LanguageSwitcher({ onBeforeNavigate, onNavigate, studio = false }) {
   const { t } = useTranslation()
@@ -10,11 +11,14 @@ function LanguageSwitcher({ onBeforeNavigate, onNavigate, studio = false }) {
   const currentLanguage = language === 'en' ? 'en' : 'sk'
 
   function getLanguagePath(targetLanguage) {
+    const isSandboxPath = pagePath === 'skusobna' || pagePath === 'try-it' || (!FEATURES.sandbox && pagePath === 'sandbox')
     const targetPagePath =
-      pagePath === 'skusobna' || pagePath === 'try-it'
-        ? targetLanguage === 'sk'
-          ? 'skusobna'
-          : 'try-it'
+      isSandboxPath
+        ? FEATURES.sandbox
+          ? targetLanguage === 'sk'
+            ? 'skusobna'
+            : 'try-it'
+          : ''
         : pagePath
 
     return `/${targetLanguage}${targetPagePath ? `/${targetPagePath}` : ''}${location.search}${location.hash}`

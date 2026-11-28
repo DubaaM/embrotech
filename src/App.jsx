@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { lazy, Suspense, useEffect } from 'react'
 import {
   BrowserRouter,
   Navigate,
@@ -8,6 +8,7 @@ import {
   useParams,
 } from 'react-router-dom'
 import i18n from './i18n'
+import { FEATURES, loadSandbox } from './config'
 import BackgroundStitch from './components/BackgroundStitch'
 import Layout from './components/Layout'
 import AboutPage from './pages/AboutPage'
@@ -18,7 +19,8 @@ import NewsPage from './pages/NewsPage'
 import NotFoundPage from './pages/NotFoundPage'
 import PrivacyPage from './pages/PrivacyPage'
 import ProductionPage from './pages/ProductionPage'
-import Sandbox from './pages/Sandbox'
+
+const Sandbox = FEATURES.sandbox ? lazy(loadSandbox) : null
 
 function LocaleGate() {
   const { language } = useParams()
@@ -32,6 +34,10 @@ function LocaleGate() {
   }, [isSupportedLanguage, language])
 
   if (!isSupportedLanguage) {
+    if (!FEATURES.sandbox && language === 'sandbox') {
+      return <Navigate to="/sk/sandbox" replace />
+    }
+
     return <Navigate to="/sk" replace />
   }
 
@@ -41,7 +47,7 @@ function LocaleGate() {
 function App() {
   return (
     <BrowserRouter>
-      <BackgroundStitch />
+      {FEATURES.backgroundStitch && <BackgroundStitch />}
       <Routes>
         <Route path="/" element={<Navigate to="/sk" replace />} />
         <Route path="/:language" element={<LocaleGate />}>
@@ -50,8 +56,12 @@ function App() {
             <Route path="about" element={<AboutPage />} />
             <Route path="production" element={<ProductionPage />} />
             <Route path="examples" element={<Examples />} />
-            <Route path="skusobna" element={<Sandbox />} />
-            <Route path="try-it" element={<Sandbox />} />
+            {FEATURES.sandbox && (
+              <>
+                <Route path="skusobna" element={<Suspense fallback={null}><Sandbox /></Suspense>} />
+                <Route path="try-it" element={<Suspense fallback={null}><Sandbox /></Suspense>} />
+              </>
+            )}
             <Route path="news" element={<NewsPage />} />
             <Route path="contact" element={<Contact />} />
             <Route path="privacy" element={<PrivacyPage />} />

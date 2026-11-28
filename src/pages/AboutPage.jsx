@@ -1,82 +1,63 @@
-import { useRef } from 'react'
 import { useTranslation } from 'react-i18next'
-import machineImage from '../assets/home/Light.jpg'
-import AboutHero from '../components/about/AboutHero'
-import CtaSection from '../components/about/CtaSection'
-import GlassCard from '../components/about/GlassCard'
-import ServiceCard from '../components/about/ServiceCard'
-import StatCounter from '../components/about/StatCounter'
-import StitchLine from '../components/about/StitchLine'
-import ValuesSection from '../components/about/ValuesSection'
-import useAboutMotion from '../components/about/useAboutMotion'
-import '../components/about/about.css'
+import { Link, useParams } from 'react-router-dom'
+import machineImage from '../assets/about/machine.webp'
+import shirtImage from '../assets/about/shirt.webp'
+import capImage from '../assets/about/cap.webp'
+import jacketImage from '../assets/about/jacket.webp'
+import detailImage1 from '../assets/about/detail-animal.webp'
+import detailImage2 from '../assets/about/detail-blue.webp'
+import detailImage3 from '../assets/about/detail-shell.webp'
+import { ClientMarquee } from '../components/about/EditorialMotion'
+import '../components/about/about-editorial.css'
+import ContactCta from '../components/home/ContactCta'
 
+const garments = [
+  { key: 'shirt', src: shirtImage },
+  { key: 'cap', src: capImage },
+  { key: 'jacket', src: jacketImage },
+  { key: 'workwear' },
+]
 const stats = [
   { key: 'experience', value: 25 },
   { key: 'projects', value: 25000 },
   { key: 'clients', value: 100 },
 ]
-const services = ['shirt', 'cap', 'jacket']
+const values = [
+  { key: 'quality', src: detailImage1, altKey: 'home.gallery.photos.animal.alt' },
+  { key: 'precision', src: detailImage2, altKey: 'home.gallery.photos.bmw.alt' },
+  { key: 'individual', src: detailImage3, altKey: 'home.gallery.photos.shell.alt' },
+]
 
 function AboutPage() {
-  const { t } = useTranslation()
-  const pageRef = useRef(null)
-  useAboutMotion(pageRef)
+  const { t, i18n } = useTranslation()
+  const { language } = useParams()
+  const formatter = new Intl.NumberFormat(i18n.resolvedLanguage)
 
   return (
-    <div className="about-page" ref={pageRef}>
-      <StitchLine />
-      <AboutHero />
+    <div className="editorial-about">
+      <section aria-labelledby="about-title" className="editorial-section editorial-hero editorial-inner">
+        <p className="editorial-eyebrow">{t('about.hero.title')}</p>
+        <h1 id="about-title">{t('about.editorial.headline')}</h1>
+        <p className="editorial-hero-intro">{t('about.hero.description')}</p>
+      </section>
 
-      <section aria-labelledby="about-story-title" className="about-section about-inner about-story">
-        <div data-reveal>
-          <GlassCard className="about-story-copy">
-            <p className="about-eyebrow">{t('about.story.eyebrow')}</p>
-            <h2 id="about-story-title">{t('about.story.title')}</h2>
-            <p>{t('about.story.description')}</p>
-          </GlassCard>
-        </div>
-        <div data-reveal style={{ '--reveal-order': 1 }}>
-          <GlassCard className="about-story-image">
-            <img alt={t('about.story.imageAlt')} decoding="async" loading="lazy" src={machineImage} />
-          </GlassCard>
-        </div>
-      </section>
-      <section aria-labelledby="about-stats-title" className="about-section about-inner">
-        <div data-reveal>
-          <GlassCard className="about-section-intro">
-            <h2 id="about-stats-title">{t('about.stats.title')}</h2>
-          </GlassCard>
-        </div>
-        <div className="about-grid about-stats-grid">
-          {stats.map(({ key, value }, index) => (
-            <div data-reveal key={key} style={{ '--reveal-order': index }}>
-              <StatCounter label={t(`about.stats.items.${key}`)} value={value} />
-            </div>
-          ))}
-        </div>
-      </section>
-      <section aria-labelledby="about-services-title" className="about-section about-inner">
-        <div data-reveal>
-          <GlassCard className="about-section-intro">
-            <h2 id="about-services-title">{t('about.services.title')}</h2>
-            <p>{t('about.services.description')}</p>
-          </GlassCard>
-        </div>
-        <div className="about-grid about-services-grid">
-          {services.map((type, index) => (
-            <div data-reveal key={type} style={{ '--reveal-order': index }}>
-              <ServiceCard
-                description={t(`about.services.items.${type}.description`)}
-                title={t(`about.services.items.${type}.title`)}
-                type={type}
-              />
-            </div>
-          ))}
-        </div>
-      </section>
-      <ValuesSection />
-      <CtaSection />
+
+        <section aria-labelledby="about-stats-title" className="editorial-section editorial-inner">
+          <p className="editorial-eyebrow">{t('about.editorial.statsEyebrow')}</p>
+          <h2 className="editorial-heading" id="about-stats-title">{t('about.stats.title')}</h2>
+          <dl className="editorial-stats">
+            {stats.map(({ key, value }) => (
+              <div className="editorial-stat" key={key}>
+                <dt>{t(`about.stats.items.${key}`)}</dt>
+                <dd>{formatter.format(value)}+</dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+
+      <ClientMarquee />
+
+      <ContactCta></ContactCta>
     </div>
   )
 }
